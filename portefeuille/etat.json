@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "maj": "2026-10-31",
+  "maj": "2026-11-30",
   "repartition_apports": {
     "commentaire": "Découpe de CHAQUE APPORT de Jean — jamais des avoirs détenus. Aucun rééquilibrage : les poches dérivent librement ensuite. Modifiable (100 % duo un jour).",
     "duo": 0.3,
@@ -505,6 +505,110 @@
           "cloture": 55.84,
           "limite": 58.64,
           "momentum": 0.5393
+        }
+      ],
+      "execute": null
+    },
+    {
+      "signal": "2026-11-27",
+      "execution": null,
+      "publie": "2026-11-30",
+      "investi": false,
+      "poche": 5000,
+      "ligne": 0,
+      "detenus": [
+        "MU.TO",
+        "FTG.TO",
+        "QTRH.TO",
+        "AMD.TO",
+        "HMM-A.TO",
+        "DRX.TO",
+        "BB.TO",
+        "RUS.TO",
+        "MTL.TO",
+        "TSAT.TO"
+      ],
+      "sortants": [],
+      "prescrit": [
+        {
+          "ticker": "MU.TO",
+          "action": "conserver",
+          "quantite": 0,
+          "cloture": 28.21,
+          "limite": 29.63,
+          "momentum": 2.9574
+        },
+        {
+          "ticker": "FTG.TO",
+          "action": "conserver",
+          "quantite": 0,
+          "cloture": 32.41,
+          "limite": 34.04,
+          "momentum": 2.3021
+        },
+        {
+          "ticker": "QTRH.TO",
+          "action": "conserver",
+          "quantite": 0,
+          "cloture": 2.18,
+          "limite": 2.29,
+          "momentum": 1.9892
+        },
+        {
+          "ticker": "AMD.TO",
+          "action": "conserver",
+          "quantite": 0,
+          "cloture": 10.88,
+          "limite": 11.43,
+          "momentum": 1.5851
+        },
+        {
+          "ticker": "HMM-A.TO",
+          "action": "conserver",
+          "quantite": 0,
+          "cloture": 25.05,
+          "limite": 26.31,
+          "momentum": 1.2952
+        },
+        {
+          "ticker": "DRX.TO",
+          "action": "conserver",
+          "quantite": 0,
+          "cloture": 23.21,
+          "limite": 24.38,
+          "momentum": 1.2762
+        },
+        {
+          "ticker": "BB.TO",
+          "action": "conserver",
+          "quantite": 0,
+          "cloture": 12.84,
+          "limite": 13.49,
+          "momentum": 1.2426
+        },
+        {
+          "ticker": "RUS.TO",
+          "action": "conserver",
+          "quantite": 0,
+          "cloture": 73.05,
+          "limite": 76.71,
+          "momentum": 1.1888
+        },
+        {
+          "ticker": "MTL.TO",
+          "action": "conserver",
+          "quantite": 0,
+          "cloture": 31.43,
+          "limite": 33.01,
+          "momentum": 1.065
+        },
+        {
+          "ticker": "TSAT.TO",
+          "action": "conserver",
+          "quantite": 0,
+          "cloture": 62.79,
+          "limite": 65.93,
+          "momentum": 0.6568
         }
       ],
       "execute": null
