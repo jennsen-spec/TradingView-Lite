@@ -107,39 +107,33 @@ export async function calculerCycle(
     return null;
   };
 
-  // Fins de mois COMPLÈTES. Un mois est complet si des données existent dans un
-  // mois postérieur, OU si la date du jour a atteint son dernier jour civil.
+  // Fins de mois COMPLÈTES. Un mois est complet si des données existent dans un mois
+  // postérieur, OU si son DERNIER JOUR DE SEMAINE porte une barre (#106).
   //
-  // La seconde condition est indispensable à l'usage réel : le soir du 31 août,
-  // aucune barre de septembre n'existe encore, et pourtant le signal du 31 est
-  // bien celui sur lequel Jean passera ses ordres le lendemain matin. Attendre
-  // une barre de septembre le lui livrerait un jour trop tard.
-  // Elle gère aussi le cas d'un dernier jour civil non ouvré : la fin de mois
-  // retenue reste la dernière SÉANCE du mois, pas le dernier jour du calendrier.
-  // TVLITE_AUJOURDHUI : date du jour forgée, pour les répétitions générales (#59).
-  // Avec « 2026-08-31 » un soir de 27, le 27 devient une fin de mois complète (l'écart
-  // de 4 jours est celui que le garde-fou tolère déjà pour les week-ends). Jamais
-  // définie en production : l'Action ne la pose pas.
-  const aujourdhui = process.env.TVLITE_AUJOURDHUI ?? new Date().toISOString().slice(0, 10);
-  const dernierJourCivil = (mois: string) => {
+  // La seconde condition sert l'usage réel : le soir du 31 août, aucune barre de
+  // septembre n'existe encore, et le signal du 31 est bien celui du lendemain matin.
+  // Elle se lit sur les données, sans horloge : la version d'avant comparait la date UTC
+  // au dernier jour civil avec 4 jours de tolérance, et le dimanche 29/11/2026 au soir
+  // elle a pris le vendredi 27 pour la fin de novembre. Si ce jour est férié, le signal
+  // attend la première barre du mois suivant : en retard, jamais faux.
+  // TVLITE_AUJOURDHUI : date du jour forgée, pour les répétitions générales (#59). Si
+  // elle atteint le dernier jour de semaine du mois, la dernière barre connue en est la
+  // fin. Jamais définie en production : l'Action ne la pose pas.
+  const forge = process.env.TVLITE_AUJOURDHUI;
+  const dernierJourSemaine = (mois: string) => {
     const [y, mo] = mois.split("-").map(Number);
-    return new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10);
+    const d = new Date(Date.UTC(y, mo, 0));
+    while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() - 1);
+    return d.toISOString().slice(0, 10);
   };
   const fins = (() => {
     const p = new Map<string, string>();
     for (const s of duo) for (const d of s.dates) { const m = d.slice(0, 7); const c = p.get(m); if (!c || d > c) p.set(m, d); }
     const paires = [...p.entries()].sort();
     const dernierMois = paires[paires.length - 1][0];
-    // Garde-fou : la règle du calendrier n'est appliquée que si les données du
-    // mois vont jusqu'à sa fin (à 4 jours près, pour absorber week-ends et fériés).
-    // Sans ça, une Action lancée le 31 avant l'ingestion de la barre du jour
-    // prendrait le 28 pour la fin de mois et publierait un signal périmé.
-    const aJour = (mois: string, derniere: string) => {
-      const fin = new Date(dernierJourCivil(mois) + "T00:00:00Z").getTime();
-      return (fin - new Date(derniere + "T00:00:00Z").getTime()) / 86400000 <= 4;
-    };
     return paires
-      .filter(([mois, d]) => mois < dernierMois || (aujourdhui >= dernierJourCivil(mois) && aJour(mois, d)))
+      .filter(([mois, d]) => mois < dernierMois || d >= dernierJourSemaine(mois)
+        || (forge !== undefined && forge >= dernierJourSemaine(mois)))
       .map(([, d]) => d);
   })();
   // PROVISOIRE (#96) — le signal est la dernière clôture connue, pas une fin de mois,
@@ -244,7 +238,10 @@ export async function calculerCycle(
     return { detenu: e.quantite, entree: e.prix, gain: e.quantite * (cloture - e.prix), pctGain: cloture / e.prix - 1 };
   };
 
-  const ordres: Ordre[] = retenus.map((e) => {
+  // COUPÉ (#106) : comme le moteur, on ne détient plus rien. Aucun ordre d'achat ni de
+  // conservation, et tout le portefeuille précédent sort, y compris les titres encore
+  // dans la sélection (ils restent visibles dans `candidats`).
+  const ordres: Ordre[] = (marche.investi ? retenus : []).map((e) => {
     const quantite = Math.floor(ligne / e.cloture);
     const limite = Math.ceil(e.cloture * (1 + marge) * 100) / 100;
     const action = detenus.has(e.ticker) ? "conserver" : "acheter";
@@ -264,7 +261,7 @@ export async function calculerCycle(
   // sa série, et s'il n'y cote plus rien on n'invente pas — les cases restent vides.
   const parTicker = new Map(elig.map((e) => [e.ticker, e]));
   const serieDe = new Map(duo.map((s) => [s.ticker, s]));
-  const sortants: Vente[] = precedent.filter((t) => !estRetenu.has(t)).map((ticker) => {
+  const sortants: Vente[] = precedent.filter((t) => !marche.investi || !estRetenu.has(t)).map((ticker) => {
     const e = parTicker.get(ticker);
     const s = serieDe.get(ticker);
     const i = s?.idx.get(signal);
@@ -296,7 +293,7 @@ export async function calculerCycle(
 
   return { signal, genere: new Date().toISOString(), execution, marche, poche, ligne, marge,
     nEligibles: elig.length, ordres, sortants,
-    detenus: retenus.map((e) => e.ticker),
+    detenus: marche.investi ? retenus.map((e) => e.ticker) : [],
     candidats: [...parSecteur].map(([secteur, titres]) => ({ secteur,
       titres: titres.map(({ ...c }) => ({ ticker: c.ticker, secteur: c.secteur, rang: c.rang,
         momentum: c.momentum, cloture: c.cloture, dv50: c.dv50, retenu: c.retenu })) })),

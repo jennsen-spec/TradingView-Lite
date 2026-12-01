@@ -91,15 +91,25 @@ jobs:
           DERNIERE=$(curl -sf -H "apikey: $CLE" \
             "$BASE?select=bar_date&ticker=eq.XSP.TO&interval=eq.1d&order=bar_date.desc&limit=1" \
             | sed -n 's/.*"bar_date":"\([0-9-]*\)".*/\1/p')
+          # #106 — on exige la barre de la dernière séance TERMINÉE, pas « celle
+          # d'aujourd'hui » : GitHub retarde les passages de plusieurs heures, et un passage
+          # tombé après minuit sautait le signal de la veille. Le week-end n'est plus exempté.
+          # Que le mois soit complet, c'est `calculerCycle` qui en juge, sur les données.
           AUJ=$(TZ=America/Toronto date +%F)
-          JOUR=$(TZ=America/Toronto date +%u)
-          echo "Dernière barre : ${DERNIERE:-aucune} · aujourd'hui : $AUJ (jour $JOUR)"
-          if [ "$JOUR" -le 5 ] && [ "$DERNIERE" != "$AUJ" ]; then
+          HEURE=$(TZ=America/Toronto date +%-H)
+          ATTENDUE=$AUJ
+          if [ "$HEURE" -lt 17 ]; then ATTENDUE=$(date -d "$AUJ -1 day" +%F); fi
+          DOW=$(date -d "$ATTENDUE" +%u)
+          if [ "$DOW" -ge 6 ]; then ATTENDUE=$(date -d "$ATTENDUE -$((DOW - 5)) days" +%F); fi
+          echo "Dernière barre : ${DERNIERE:-aucune} · attendue : $ATTENDUE · aujourd'hui : $AUJ ($HEURE h)"
+          if [[ "$DERNIERE" < "$ATTENDUE" ]]; then
             echo "ok=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Cours pas encore rafraîchis ($DERNIERE) — passage suivant."
           else
             echo "ok=true" >> "$GITHUB_OUTPUT"
           fi
+          # Le pré-rapport lit la clôture DU JOUR : lui exige toujours la barre d'aujourd'hui.
+          if [ "$DERNIERE" = "$AUJ" ]; then echo "du_jour=true"; else echo "du_jour=false"; fi >> "$GITHUB_OUTPUT"
 
       # Le calendrier du soir : jour de pré-rapport (#96) ? passage utile tout court ?
       # La veille du dernier jour civil peut tomber un week-end — il n'y a alors pas de
@@ -206,7 +216,7 @@ jobs:
       # décide rien, il ne doit inscrire aucun cycle dans etat.json.
       - name: Générer le pré-rapport
         id: preavis
-        if: steps.frais.outputs.ok == 'true' && steps.jour.outputs.preavis == 'true' && steps.gen.outputs.change != 'true'
+        if: steps.frais.outputs.du_jour == 'true' && steps.jour.outputs.preavis == 'true' && steps.gen.outputs.change != 'true'
         run: |
           set -euo pipefail
           AVANT=$(cat portefeuille/dernier-preavis.txt 2>/dev/null || echo "aucun")

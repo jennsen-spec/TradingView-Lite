@@ -27,9 +27,9 @@ console.log(`║ Signal lu à la clôture du ${c.signal} · ordre à l'ouverture
 console.log(`║ Poche duo ${eur(c.poche)} $ · ${c.regles.trier.selection.n} lignes · ${eur(c.ligne)} $ par ligne · ${c.nEligibles} titres éligibles`);
 console.log(`╠═ INTERRUPTEUR`);
 console.log(`║ ${c.marche.ticker} au ${c.marche.date} : ${c.marche.seance ? `ouverture ${c.marche.ouverture.toFixed(2)} $ / clôture ${c.marche.cours.toFixed(2)} $` : `${c.marche.cours.toFixed(2)} $`} contre MM${c.marche.ma.slice(3)} à ${c.marche.moyenne.toFixed(2)} $`
-  + `  →  ${c.marche.investi ? "INVESTI" : "LIQUIDITÉS — aucun achat ce mois-ci"}`);
+  + `  →  ${c.marche.investi ? "INVESTI" : `LIQUIDITÉS — ${c.sortants.length ? "TOUT VENDRE" : "rien à vendre"}, aucun achat ce mois-ci`}`);
 
-if (c.marche.investi) {
+if (c.marche.investi || c.sortants.length) {
   const achats = c.ordres.filter((o) => o.action === "acheter").length;
   console.log(`╠═ ORDRES  (${achats} achat(s), ${c.ordres.length - achats} reconduit(s), ${c.sortants.length} vente(s))`);
   console.log(`║`);
@@ -64,12 +64,12 @@ if (c.marche.investi) {
   console.log(`║ ${"─".repeat(102)}`);
   const res = (g: number | null, p: number | null) => g === null ? "—" : `${g >= 0 ? "+" : "−"}${eur(Math.abs(g))} $ ${p === null ? "" : pc(p)}`;
   if (c.sortants.length) console.log(`║ ventes         produit ${eur(c.produit).padStart(10)} $  ·  résultat réalisé ${res(c.gainRealise, c.pctRealise)}`);
-  console.log(`║ achats         engagé  ${eur(c.engage).padStart(10)} $  ·  coût max ${eur(c.coutMax)} $`);
+  if (c.marche.investi) console.log(`║ achats         engagé  ${eur(c.engage).padStart(10)} $  ·  coût max ${eur(c.coutMax)} $`);
   if (c.conserve) console.log(`║ conservations  valeur  ${eur(c.conserve).padStart(10)} $  ·  résultat latent  ${res(c.gainLatent, c.pctLatent)}`);
-  console.log(`║ liquidités résiduelles ${eur(c.residuel)} $ (${(c.residuel / c.poche * 100).toFixed(1)} %)`);
+  if (c.marche.investi) console.log(`║ liquidités résiduelles ${eur(c.residuel)} $ (${(c.residuel / c.poche * 100).toFixed(1)} %)`);
 
-  console.log(`╠═ CANDIDATS EN RÉSERVE  (vus, non retenus)`);
-  for (const g of c.candidats) {
+  if (c.marche.investi) console.log(`╠═ CANDIDATS EN RÉSERVE  (vus, non retenus)`);
+  if (c.marche.investi) for (const g of c.candidats) {
     const r = g.titres.filter((t) => !t.retenu);
     console.log(`║ ${g.secteur} : ${r.map((t) => `${t.ticker} (${pc(t.momentum)})`).join(" · ") || "—"}`);
   }

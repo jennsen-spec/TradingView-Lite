@@ -96,16 +96,22 @@ for (const m of mois as MoisResultat[]) {
   equite = startE * (1 + m.net); // clôture mensuelle autoritative (corrige l'arrondi quotidien)
 }
 
-// Panier COURANT (mois en cours) : le frontend le valorisera EN DIRECT chaque jour,
-// à partir des cours frais de ces titres, pour prolonger la courbe jusqu'à aujourd'hui.
+// Paniers EN COURS (#106) : le frontend les valorise EN DIRECT et les enchaîne, pour
+// prolonger la courbe jusqu'à aujourd'hui. Le moteur ne clôt un mois qu'avec la séance
+// d'exécution suivante, absente le soir du signal : le mois qui vient de finir y est
+// encore « en cours ». D'où une SUITE : panier du dernier mois simulé (jusqu'au signal),
+// puis panier du nouveau signal. L'export suivant remplace le premier par le net du moteur.
 const lastNext = (mois[mois.length - 1] as MoisResultat).next;
-const cyc = await calculerCycle({ signal: lastNext });
-const basketCourant = {
-  investi: !!cyc.marche.investi,
-  tickers: cyc.marche.investi ? (cyc.detenus as string[]) : [],
-  entree: lastNext,           // date d'entrée du panier courant
-  valeurDebut: r4(equite),    // équité base 100 à l'entrée (dernier point figé)
-};
+const cycles = [await calculerCycle({ signal: lastNext })];
+const recent = await calculerCycle();
+if (recent.signal > lastNext) cycles.push(recent);
+const paniers = cycles.map((cy, k) => ({
+  debut: cy.signal,                          // valorisé à partir de la séance suivante
+  fin: cycles[k + 1]?.signal ?? null,        // incluse ; null = jusqu'à aujourd'hui
+  investi: cy.marche.investi,
+  tickers: cy.detenus,                       // vide en liquidités
+}));
+const valeurDebut = r4(equite); // équité base 100 au dernier point figé
 
 // Sanity-check affiché (à comparer aux documents : duo ~×40-53, pire baisse < 40 %).
 let maxDD = 0, ddDate = "", sommet = 0;
@@ -117,11 +123,12 @@ writeFileSync(
   SORTIE,
   JSON.stringify(
     {
-      _note: `Courbe d'équité QUOTIDIENNE base 100 du duo de production (${etat.regles.jeu}), univers pan-canadien assaini restreint à Industrials+Technology, dividendes inclus, net de frais (clôtures mensuelles autoritatives), interrupteur séance entière. Historique figé jusqu'à 'entree' ; le mois en cours est valorisé EN DIRECT par le frontend depuis 'basketCourant'. LOCAL — non validé, aucune cartouche.`,
+      _note: `Courbe d'équité QUOTIDIENNE base 100 du duo de production (${etat.regles.jeu}), univers pan-canadien assaini restreint à Industrials+Technology, dividendes inclus, net de frais (clôtures mensuelles autoritatives), interrupteur séance entière. Historique figé jusqu'au dernier point ; la suite est valorisée EN DIRECT par le frontend depuis 'paniers'. LOCAL — non validé, aucune cartouche.`,
       strategie: etat.regles.jeu,
       univers: "market-assaini · Industrials+Technology",
       base: 100,
-      basketCourant,
+      valeurDebut,
+      paniers,
       points,
     },
     null,
@@ -131,4 +138,4 @@ writeFileSync(
 
 console.log(`OK — ${points.length} points quotidiens · ${points[0].time} → ${points[points.length - 1].time}`);
 console.log(`   univers duo : ${duo.length} titres · multiple ×${multiple.toFixed(1)} · pire baisse ${(maxDD*100).toFixed(1)}% @ ${ddDate} · investi ${invest}/${mois.length}`);
-console.log(`   panier courant : ${basketCourant.investi ? basketCourant.tickers.join(", ") : "CASH"} · entrée ${basketCourant.entree} @ ${basketCourant.valeurDebut}`);
+for (const p of paniers) console.log(`   panier ${p.debut} → ${p.fin ?? "en cours"} : ${p.investi ? p.tickers.join(", ") : "LIQUIDITÉS"}`);

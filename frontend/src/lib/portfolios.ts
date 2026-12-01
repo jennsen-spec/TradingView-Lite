@@ -21,12 +21,14 @@ export const ETF_TICKERS = ["ZEQT.TO", "VMO.TO", "HXS.TO", "ZAG.TO", "ZGLD.TO"];
 export const SYNTH_SYMBOL = "EQ.SYNTH";
 const SYNTH_NAME = "EQ.SYNTH — portefeuille 60 actions / 10 oblig / 30 or (base 100)";
 
-// MOM.SYNTH — série QUOTIDIENNE pré-calculée (data/duo-mom.json) + panier courant.
-// L'historique est figé jusqu'à `basketCourant.entree` ; le mois en cours est valorisé
-// EN DIRECT (fetch des titres du panier). Glob vide si le fichier est absent → feature off.
+// MOM.SYNTH — série QUOTIDIENNE pré-calculée (data/duo-mom.json) + paniers en cours.
+// L'historique est figé jusqu'au dernier point ; la suite (`paniers`, #106) est valorisée
+// EN DIRECT (fetch des titres des paniers). Glob vide si le fichier est absent → feature off.
 type DuoPoint = { time: string; open: number; high: number; low: number; close: number; volume?: number };
+type DuoPanier = { debut: string; fin: string | null; investi: boolean; tickers: string[] };
 type DuoData = {
-  basketCourant?: { investi: boolean; tickers: string[]; entree: string; valeurDebut: number };
+  valeurDebut?: number;
+  paniers?: DuoPanier[];
   points: DuoPoint[];
 };
 const duoGlob = import.meta.glob<{ default: DuoData }>(
@@ -171,23 +173,31 @@ function duoHistory(): Candle[] {
   return DUO_DATA.points.map((p) => mk(p.time, p.open, p.high, p.low, p.close, p.volume ?? 0));
 }
 
-// Titres du panier courant (mois en cours) à valoriser en direct. Vide si cash/absent.
+// Séances de référence : en liquidités il n'y a plus de titres d'où lire le calendrier (#106).
+const DUO_CALENDRIER = "XSP.TO";
+
+// Titres à charger pour valoriser les paniers en cours. Vide si la feature est absente.
 export function duoBasketTickers(): string[] {
-  const b = DUO_DATA?.basketCourant;
-  return DUO_ENABLED && b?.investi ? b.tickers : [];
+  const paniers = DUO_ENABLED ? DUO_DATA?.paniers ?? [] : [];
+  if (!paniers.length) return [];
+  return [...new Set([...paniers.flatMap((p) => p.tickers), DUO_CALENDRIER])];
 }
 
-// Point courant EN DIRECT : valorise le panier détenu (fetché frais) jour par jour
-// depuis la date d'entrée, base 100, en repartant de la valeur du dernier point figé.
-function duoTail(stocks: Record<string, Candle[]>): Candle[] {
-  const b = DUO_DATA?.basketCourant;
-  if (!b || !b.investi || !b.tickers.length) return [];
-  // Cours d'entrée par titre (dernière clôture ≤ date d'entrée) + index date→clôture.
+// Un panier valorisé jour par jour sur ]debut, fin], base 100, depuis `depart`.
+// En liquidités : un point plat par séance, volume 0.
+function segmentPanier(p: DuoPanier, depart: number, stocks: Record<string, Candle[]>): Candle[] {
+  const dedans = (d: string) => d > p.debut && (p.fin === null || d <= p.fin);
+  if (!p.investi) {
+    return (stocks[DUO_CALENDRIER] ?? [])
+      .filter((c) => dedans(c.time as string))
+      .map((c) => mk(c.time as string, depart, depart, depart, depart, 0));
+  }
+  // Cours d'entrée par titre (dernière clôture ≤ début) + index date→clôture.
   const entries: Record<string, number> = {};
   const closeAt: Record<string, Map<string, number>> = {};
   const dollarsAt: Record<string, Map<string, number>> = {};
   const daysSet = new Set<string>();
-  for (const t of b.tickers) {
+  for (const t of p.tickers) {
     const arr = stocks[t];
     if (!arr?.length) continue;
     let entree = 0;
@@ -197,23 +207,33 @@ function duoTail(stocks: Record<string, Candle[]>): Candle[] {
       const d = c.time as string;
       m.set(d, c.close);
       v.set(d, c.close * c.volume);
-      if (d <= b.entree) entree = c.close;
-      else daysSet.add(d);
+      if (d <= p.debut) entree = c.close;
+      else if (dedans(d)) daysSet.add(d);
     }
     if (entree > 0) { entries[t] = entree; closeAt[t] = m; dollarsAt[t] = v; }
   }
   const noms = Object.keys(entries);
-  if (!noms.length) return [];
-  const jours = [...daysSet].sort();
   const out: Candle[] = [];
-  let prev = b.valeurDebut; // base 100, = dernier point figé
-  for (const d of jours) {
+  let prev = depart;
+  for (const d of [...daysSet].sort()) {
     let somme = 0, n = 0, vol = 0;
     for (const t of noms) { const cl = closeAt[t].get(d); if (cl == null) continue; somme += cl / entries[t]; n++; vol += dollarsAt[t].get(d) ?? 0; }
     if (!n) continue;
-    const eq = b.valeurDebut * (somme / n); // base 100
+    const eq = depart * (somme / n); // base 100
     out.push(mk(d, prev, Math.max(prev, eq), Math.min(prev, eq), eq, Math.round(vol)));
     prev = eq;
+  }
+  return out;
+}
+
+// Suite EN DIRECT : les paniers s'enchaînent, chacun repart de la dernière valeur du précédent.
+function duoTail(stocks: Record<string, Candle[]>): Candle[] {
+  const out: Candle[] = [];
+  let valeur = DUO_DATA?.valeurDebut ?? 0;
+  for (const p of DUO_DATA?.paniers ?? []) {
+    const seg = segmentPanier(p, valeur, stocks);
+    if (seg.length) valeur = seg[seg.length - 1].close;
+    out.push(...seg);
   }
   return out;
 }

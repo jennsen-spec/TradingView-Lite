@@ -138,7 +138,7 @@ const periodes: Periode[] = (() => {
   const out: Periode[] = [];
   cycles.forEach((cy, k) => {
     const exe = cy.execute;
-    if (!exe?.ordres?.length) return;
+    if (!exe?.ordres?.length || !cy.detenus.length) return; // cycle coupé (#106) : aucune ligne tenue
     for (const o of exe.ordres) achats.set(o.ticker, { quantite: o.quantite, prix: o.prix, date: exe.date });
     const suivant = cycles[k + 1]?.signal;
     const fin = suivant && suivant < c.signal ? suivant : c.signal;
@@ -318,6 +318,17 @@ const alertes = (cy: Cycle) =>
   (cy.alertes.inachetables.length ? `<div class="alerte"><strong>Inachetable à ${eur(cy.ligne, 0)} $ la ligne :</strong> ${cy.alertes.inachetables.map((o) => `${o.ticker} à ${eur(o.cloture)} $ l'action`).join(" · ")}. Une action entière coûte plus cher que la ligne entière.</div>` : "")
   + (cy.alertes.lourds.length ? `<div class="alerte"><strong>Ordre lourd :</strong> ${cy.alertes.lourds.map((o) => `${o.ticker} pèse ${(o.partVolume * 100).toFixed(0)} % d'une journée de volume`).join(" · ")}. L'encan d'ouverture ne représente qu'une fraction de la journée — attends-toi à décaler le prix.</div>` : "");
 
+// INTERRUPTEUR COUPÉ (#106) — le même rendu pour le rapport et le pré-rapport. Tout ce
+// qui était détenu se vend ; si le mois d'avant était déjà en liquidités, rien à faire.
+const sourceQuantites = (cy: Cycle) => cy.sourceEntree === "execute"
+  ? "Quantités et résultats viennent de tes <strong>exécutions réelles</strong>."
+  : `<strong>Quantités prescrites, pas tes quantités réelles</strong> : aucune exécution n'est rapportée pour le dernier cycle. Vends ce que tu détiens vraiment ; le produit et le résultat affichés (hors dividendes) sont indicatifs.`;
+const blocCoupe = (cy: Cycle) => cy.sortants.length
+  ? `<p class="chapo">${cy.marche.ticker} a passé la séance entière sous sa moyenne ${cy.marche.ma.slice(3)} jours : <strong>toute la poche duo se vend, au marché</strong>, y compris les titres encore bien classés. Le produit reste en liquidités jusqu'au prochain signal.</p>
+  ${tableauOrdres(cy)}
+  <p style="font-size:.88rem;color:var(--ink-2)">${sourceQuantites(cy)}</p>`
+  : `<div class="vide"><b>Rien à vendre, on reste en liquidités.</b>${cy.marche.ticker} a passé la séance entière sous sa moyenne ${cy.marche.ma.slice(3)} jours et la poche était déjà vendue : rien à faire jusqu'au prochain signal.</div>`;
+
 // PRÉ-RAPPORT (#96) — placé au-dessus de l'en-tête, comme l'encart d'inventaire :
 // c'est l'information actionnable du soir, le rapport du mois reste entier dessous.
 // Les marqueurs de distinction sont sur le CONTENANT (bandeau ambre plein, pastille
@@ -332,7 +343,7 @@ const blocPreavis = (cy: Cycle | null) => cy === null ? "" : `
   <div class="dedans">
     <h2>Si le mois se terminait aujourd'hui&nbsp;— <span class="mono">${jour(cy.signal)}</span></h2>
     <p class="chapo">Ce que la règle prescrirait si la clôture du ${jour(cy.signal)} était la fin du mois. <strong>Ce n'est pas le signal du mois</strong>&nbsp;: le vrai rapport paraît le dernier jour du mois, et cette section disparaîtra alors. Rien n'est enregistré, aucun ordre n'est à passer aujourd'hui.</p>
-    ${blocInterrupteur(cy, "Interrupteur provisoire", "on investirait", "liquidités — on n'achèterait rien")}
+    ${blocInterrupteur(cy, "Interrupteur provisoire", "on investirait", cy.sortants.length ? "liquidités — on vendrait tout" : "liquidités — rien à vendre, on y resterait")}
     ${cy.marche.investi ? `
     <h2>À faire à la prochaine séance</h2>
     <p class="chapo">Prix limite à <strong>+${(cy.marge * 100).toFixed(0)}&nbsp;%</strong> de la clôture du ${jour(cy.signal)} ; les ventes partent <strong>au marché</strong>. Les quantités bougeront encore d'ici la fin du mois.</p>
@@ -344,7 +355,7 @@ const blocPreavis = (cy: Cycle | null) => cy === null ? "" : `
     <p class="chapo">Les ${etat.regles.candidats_affiches_par_secteur} premiers de chaque secteur au ${jour(cy.signal)}, classés par momentum décroissant. Le plafond de ${cy.regles.plafond.n} par secteur retient les premiers.</p>
     ${tableauxCandidats(cy)}
     ${LEGENDE_CANDIDATS}
-    ` : `<div class="vide"><b>Rien à acheter si le mois finissait ce soir.</b>${cy.marche.ticker} a passé la séance entière sous sa moyenne ${cy.marche.ma.slice(3)} jours : la stratégie serait en liquidités, les positions détenues vendues.</div>`}
+    ` : blocCoupe(cy)}
     <p class="pied">Calculé le ${new Date().toLocaleDateString("fr-CA", { year: "numeric", month: "long", day: "numeric" })} sur la clôture du ${jour(cy.signal)} · jeu de règles <span class="mono">${etat.regles.jeu}</span> · aucun cycle n'est inscrit dans <span class="mono">etat.json</span> · le rapport du mois, ci-dessous, reste celui du <strong>${jour(c.signal)}</strong>.</p>
   </div>
 </section>`;
@@ -487,26 +498,27 @@ ${blocPreavis(p)}
   </div>
   <h1>Signal du ${jour(c.signal)}</h1>
   <p class="sous">Lu à la clôture du ${jour(c.signal)}. Les ordres passent à l'ouverture de la séance suivante, <strong>${quand}</strong>.</p>
-  ${blocInterrupteur(c, "Interrupteur", "on investit ce mois-ci", "liquidités — aucun achat ce mois-ci")}
+  ${blocInterrupteur(c, "Interrupteur", "on investit ce mois-ci", c.sortants.length ? "liquidités — tout vendre" : "liquidités — rien à vendre, on y reste")}
 </header>
 
 <div class="chiffres">
-  <div class="chiffre"><span class="etiq">Poche duo</span><span class="val">${eur(c.poche, 0)}&nbsp;$</span><span class="note">${c.regles.trier.selection.n} lignes de ${eur(c.ligne, 0)}&nbsp;$</span></div>
+  <div class="chiffre"><span class="etiq">Poche duo</span><span class="val">${eur(c.poche, 0)}&nbsp;$</span><span class="note">${c.marche.investi ? `${c.regles.trier.selection.n} lignes de ${eur(c.ligne, 0)}&nbsp;$` : "en liquidités"}</span></div>
   <div class="chiffre"><span class="etiq">À engager</span><span class="val" style="color:var(--accent)">${eur(c.engage, 0)}&nbsp;$</span><span class="note">${achats.length} achat${achats.length > 1 ? "s" : ""}, ${reconduits.length} reconduit${reconduits.length > 1 ? "s" : ""}</span></div>
-  <div class="chiffre"><span class="etiq">Liquidités après</span><span class="val">${eur(c.residuel, 0)}&nbsp;$</span><span class="note">${(c.residuel / c.poche * 100).toFixed(1).replace(".", ",")}&nbsp;% de la poche</span></div>
+  ${c.marche.investi ? "" : `<div class="chiffre"><span class="etiq">Produit des ventes</span><span class="val">${eur(c.produit, 0)}&nbsp;$</span><span class="note">estimé à la dernière clôture</span></div>`}
+  ${!c.marche.investi ? "" : `<div class="chiffre"><span class="etiq">Liquidités après</span><span class="val">${eur(c.residuel, 0)}&nbsp;$</span><span class="note">${(c.residuel / c.poche * 100).toFixed(1).replace(".", ",")}&nbsp;% de la poche</span></div>`}
   <div class="chiffre"><span class="etiq">À vendre</span><span class="val">${c.sortants.length}</span><span class="note">${c.sortants.map((v) => v.ticker).join(" ") || "rien ne sort"}</span></div>
   <div class="chiffre"><span class="etiq">Univers</span><span class="val">${c.nEligibles}</span><span class="note">titres éligibles ce mois-ci</span></div>
 </div>
 
 <section>
-  <h2>À faire ${c.marche.investi ? quand : "ce mois-ci"}</h2>
+  <h2>À faire ${c.marche.investi || c.sortants.length ? quand : "ce mois-ci"}</h2>
   ${c.marche.investi ? `
   <p class="chapo">Prix limite calculé à <strong>+${(c.marge * 100).toFixed(0)}&nbsp;%</strong> de la dernière clôture ; les ventes partent <strong>au marché</strong>. Dans un encan d'ouverture, une limite au-dessus du cours d'ouverture s'exécute <em>au cours d'ouverture</em> — la marge sert à entrer dans l'encan, pas à payer plus cher.</p>
   ${tableauOrdres(c)}
   <p style="font-size:.88rem;color:var(--ink-2)">« Montant » vaut la somme engagée pour un achat, le produit estimé pour une vente, la valeur de la ligne pour une conservation ; il suppose une exécution à la dernière clôture, quand « coût max » suppose une exécution au prix limite. Le prix réel sera celui de l'encan d'ouverture, entre les deux le plus souvent — <strong>ni l'un ni l'autre n'est une certitude</strong>.${
     c.sourceEntree === null ? "" : ` « Résultat » est calculé sur ${c.sourceEntree === "execute" ? "tes <strong>prix d'exécution réels</strong>" : "les prix <strong>prescrits</strong> (aucune exécution rapportée)"}, hors dividendes.`}</p>
   ${alertes(c)}
-  ` : `<div class="vide"><b>Rien à acheter.</b>${c.marche.ticker} a passé la séance entière sous sa moyenne ${c.marche.ma.slice(3)} jours : la stratégie reste en liquidités jusqu'au prochain signal. Les positions détenues sont vendues, le produit ne va nulle part — il attend.</div>`}
+  ` : blocCoupe(c)}
 </section>
 
 ${c.marche.investi ? `
