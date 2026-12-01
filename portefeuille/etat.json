@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "maj": "2026-11-30",
+  "maj": "2026-12-01",
   "repartition_apports": {
     "commentaire": "Découpe de CHAQUE APPORT de Jean — jamais des avoirs détenus. Aucun rééquilibrage : les poches dérivent librement ensuite. Modifiable (100 % duo un jour).",
     "duo": 0.3,
@@ -507,6 +507,139 @@
           "momentum": 0.5393
         }
       ],
+      "execute": null
+    },
+    {
+      "signal": "2026-11-30",
+      "execution": "2026-12-01",
+      "publie": "2026-12-01",
+      "investi": false,
+      "poche": 5000,
+      "ligne": 0,
+      "detenus": [],
+      "sortants": [
+        {
+          "ticker": "MU.TO",
+          "secteur": "Technology",
+          "rang": 1,
+          "momentum": 2.712586488491317,
+          "cloture": 30.219999313354492,
+          "produit": 362.6399917602539,
+          "detenu": 12,
+          "entree": 38.7,
+          "gain": -101.76000823974613,
+          "pctGain": -0.21912146477120176
+        },
+        {
+          "ticker": "QTRH.TO",
+          "secteur": "Technology",
+          "rang": 3,
+          "momentum": 1.9032258353959426,
+          "cloture": 2.200000047683716,
+          "produit": 407.0000088214874,
+          "detenu": 185,
+          "entree": 2.7,
+          "gain": -92.4999911785126,
+          "pctGain": -0.18518516752454972
+        },
+        {
+          "ticker": "HMM-A.TO",
+          "secteur": "Industrials",
+          "rang": 5,
+          "momentum": 1.230901340956179,
+          "cloture": 25.270000457763672,
+          "produit": 480.13000869750977,
+          "detenu": 19,
+          "entree": 25.99,
+          "gain": -13.679991302490205,
+          "pctGain": -0.02770294506488369
+        },
+        {
+          "ticker": "FTG.TO",
+          "secteur": "Industrials",
+          "rang": 2,
+          "momentum": 1.9316545692106417,
+          "cloture": 32.72999954223633,
+          "produit": 490.9499931335449,
+          "detenu": 15,
+          "entree": 32.6,
+          "gain": 1.9499931335449006,
+          "pctGain": 0.003987716019519194
+        },
+        {
+          "ticker": "AMD.TO",
+          "secteur": "Technology",
+          "rang": 4,
+          "momentum": 1.3149326747392336,
+          "cloture": 11.010000228881836,
+          "produit": 418.38000869750977,
+          "detenu": 38,
+          "entree": 13,
+          "gain": -75.61999130249023,
+          "pctGain": -0.15307690547062802
+        },
+        {
+          "ticker": "RUS.TO",
+          "secteur": "Industrials",
+          "rang": 7,
+          "momentum": 1.1253358713698631,
+          "cloture": 74.58999633789062,
+          "produit": 372.9499816894531,
+          "detenu": 5,
+          "entree": 86.99,
+          "gain": -62.00001831054685,
+          "pctGain": -0.14254516222680047
+        },
+        {
+          "ticker": "DRX.TO",
+          "secteur": "Industrials",
+          "rang": 6,
+          "momentum": 1.1786666870117188,
+          "cloture": 23.149999618530273,
+          "produit": 694.4999885559082,
+          "detenu": 30,
+          "entree": 16.34,
+          "gain": 204.29998855590821,
+          "pctGain": 0.41676864250491263
+        },
+        {
+          "ticker": "MTL.TO",
+          "secteur": "Industrials",
+          "rang": 9,
+          "momentum": 0.967896092234896,
+          "cloture": 31.450000762939453,
+          "produit": 534.6500129699707,
+          "detenu": 17,
+          "entree": 28.81,
+          "gain": 44.88001296997072,
+          "pctGain": 0.09163487549251847
+        },
+        {
+          "ticker": "BB.TO",
+          "secteur": "Technology",
+          "rang": 8,
+          "momentum": 1.0577933312611933,
+          "cloture": 13.630000114440918,
+          "produit": 572.4600048065186,
+          "detenu": 42,
+          "entree": 11.75,
+          "gain": 78.96000480651855,
+          "pctGain": 0.16000000973965256
+        },
+        {
+          "ticker": "TSAT.TO",
+          "secteur": "Technology",
+          "rang": 14,
+          "momentum": 0.5694209465680806,
+          "cloture": 64.19000244140625,
+          "produit": 513.52001953125,
+          "detenu": 8,
+          "entree": 55.84,
+          "gain": 66.80001953124997,
+          "pctGain": 0.1495344276756132
+        }
+      ],
+      "prescrit": [],
       "execute": null
     }
   ],
