@@ -1,6 +1,6 @@
 # #106 — Interrupteur coupé : tout vendre, partout
 
-**Statut** : 🏗️ En cours (2026-12-01) · **Points** : 8 · **Catégorie** : 💼 Portefeuille · **Taille** : L · ⭐ urgent
+**Statut** : 🧪 À valider (2026-12-01) · **Points** : 8 · **Catégorie** : 💼 Portefeuille · **Taille** : L · ⭐ urgent
 
 ## Objectif
 Le 27/11/2026, l'interrupteur a coupé pour la première fois en réel. Le rapport a dit « 0 vente, 10 reconduits »,
@@ -35,7 +35,7 @@ Rapport, état, libellés et courbe doivent dire la même chose que le moteur : 
 - **Hors ticket** : division d'actions dans le journal (AMD.TO 7:1), à traiter à part.
 
 ## Questions ouvertes
-Propositions, à confirmer par Jean avant le sprint :
+Tranchées par Jean le 2026-12-01 (« oui » aux trois propositions) :
 1. **Cycle du 27/11** : le remplacer par celui du 30/11 (même verdict, vraie date), avec une trace dans le message de commit. Si le rapport du 30/11 est déjà sorti, corriger aussi son cycle.
 2. **Rapport en ligne** : republier le 30/11 corrigé, **avec** notification.
 3. **Quantités à vendre** : sans exécution rapportée depuis le 01/09, elles viennent de la prescription d'octobre. L'afficher en clair, ou Jean rapporte d'abord ses exécutions réelles.
@@ -55,3 +55,11 @@ Propositions, à confirmer par Jean avant le sprint :
 - **#104** touche l'exporteur et `duoTail` : sprinter le #106 **avant**. Il lève le risque « panier périmé » noté au #104.
 - Jour férié un dernier jour de semaine : le signal attend la première barre du mois suivant, donc un jour de retard, jamais un signal faux.
 - Preuves : [run du 29/11 au soir](https://github.com/jennsen-spec/TradingView-Lite/actions/runs/46343454600) (signal trop tôt), [run du 01/12](https://github.com/jennsen-spec/TradingView-Lite/actions/runs/46623067813) (rattrapage sauté).
+
+## Recette du sprint (2026-12-01)
+- **Run GitHub réel** : [46774268775](https://github.com/jennsen-spec/TradingView-Lite/actions/runs/46774268775), signal 27/11 → 30/11, rapport republié, 3 notifications, 10 libellés modifiés (rouges).
+- **A** : signal du 30/11 = 10 ventes, 0 ordre. « Déjà en liquidités » et pré-rapport coupé générés à part.
+- **B** : cycle du 30/11 à 0 détenu ; 31/08, 30/09 et 30/10 inchangés. Après un mois coupé : 10 achats, 0 reconduit. Interrupteur comparé au moteur sur 82 mois depuis 2020, dont 19 coupés : 0 désaccord.
+- **C** : barres tronquées au 29/10, 30/10, 27/11, 30/11, 01/12 → signaux 30/09, 30/10, 30/10, 30/11, 30/11. Règle de fraîcheur rejouée en Python sur 5 cas ; le passage réellement retardé après minuit reste à observer.
+- **D** : export du soir du 30/11 simulé = panier d'octobre jusqu'au 30/11, puis plat le 01/12, 0 saut. 5 712 points figés : 0 différence. Le mois provisoire finit à 4 001,4 contre 4 022,9 une fois clos par le moteur (frais, ouverture suivante) : écart attendu.
+- La jointure vers un **nouveau panier investi** n'a pas encore été vue en réel (prochain retour de l'interrupteur).
