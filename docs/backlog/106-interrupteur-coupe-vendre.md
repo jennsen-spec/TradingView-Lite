@@ -1,6 +1,6 @@
 # #106 — Interrupteur coupé : tout vendre, partout
 
-**Statut** : 🧪 À valider (2026-12-01) · **Points** : 8 · **Catégorie** : 💼 Portefeuille · **Taille** : L · ⭐ urgent
+**Statut** : ✅ Fait (UAT validée par Jean le 01/12/2026) · **Points** : 8 · **Catégorie** : 💼 Portefeuille · **Taille** : L · ⭐ urgent
 
 ## Objectif
 Le 27/11/2026, l'interrupteur a coupé pour la première fois en réel. Le rapport a dit « 0 vente, 10 reconduits »,
@@ -9,25 +9,25 @@ Rapport, état, libellés et courbe doivent dire la même chose que le moteur : 
 
 ## Critères d'acceptation
 **A. Ventes**
-- [ ] Interrupteur coupé : tous les titres du cycle précédent sont des ventes, y compris ceux encore dans le top 10 ; 0 achat, 0 reconduit.
-- [ ] Le rapport affiche le **tableau des ventes** (quantité, produit, résultat). Le bandeau dit « tout vendre », plus « aucun achat ». Idem pré-rapport et `npm run cycle`.
-- [ ] Déjà en liquidités le mois précédent : « rien à vendre, on reste en liquidités ».
-- [ ] Libellés : titres vendus **rouges** (pas archive) ; dérogations 🟣 et sections de Jean intouchées.
+- [x] Interrupteur coupé : tous les titres du cycle précédent sont des ventes, y compris ceux encore dans le top 10 ; 0 achat, 0 reconduit.
+- [x] Le rapport affiche le **tableau des ventes** (quantité, produit, résultat). Le bandeau dit « tout vendre », plus « aucun achat ». Idem pré-rapport et `npm run cycle`.
+- [x] Déjà en liquidités le mois précédent : « rien à vendre, on reste en liquidités ».
+- [x] Libellés : titres vendus **rouges** (pas archive) ; dérogations 🟣 et sections de Jean intouchées.
 
 **B. État**
-- [ ] Cycle coupé inscrit avec `detenus: []` et `prescrit: []`. Au retour de l'interrupteur, les 10 lignes sortent en « acheter ».
-- [ ] Le contrôle de conformité moteur ↔ rapport passe sur un mois coupé.
-- [ ] Le cycle erroné du 27/11 ne sert plus de portefeuille précédent ; les cycles antérieurs et leurs `execute` sont identiques octet pour octet.
+- [x] Cycle coupé inscrit avec `detenus: []` et `prescrit: []`. Au retour de l'interrupteur, les 10 lignes sortent en « acheter ».
+- [x] Le contrôle de conformité moteur ↔ rapport passe sur un mois coupé.
+- [x] Le cycle erroné du 27/11 ne sert plus de portefeuille précédent ; les cycles antérieurs et leurs `execute` sont identiques octet pour octet.
 
 **C. Date du signal**
-- [ ] Un mois n'est complet que si son **dernier jour de semaine** a une barre, ou si un mois postérieur en a une. Date lue à Toronto, plus en UTC.
-- [ ] Dimanche 29/11 à 21 h 51 (barre du 27) → aucun signal. Lundi 30/11 au soir → signal du 30. Mois finissant un samedi (31/10) → signal du vendredi 30.
-- [ ] Un passage retardé après minuit (01/12 à 5 h 05, dernière barre le 30/11) **publie** le signal du 30 ; un passage avant le rafraîchissement du jour J ne publie rien.
+- [x] Un mois n'est complet que si son **dernier jour de semaine** a une barre, ou si un mois postérieur en a une. Date lue à Toronto, plus en UTC.
+- [x] Dimanche 29/11 à 21 h 51 (barre du 27) → aucun signal. Lundi 30/11 au soir → signal du 30. Mois finissant un samedi (31/10) → signal du vendredi 30.
+- [x] Un passage retardé après minuit (01/12 à 5 h 05, dernière barre le 30/11) **publie** le signal du 30 ; un passage avant le rafraîchissement du jour J ne publie rien.
 
 **D. MOM.SYNTH**
-- [ ] Dès la publication, le panier en cours est celui du **nouveau** signal : panier d'octobre valorisé jusqu'au 30/11 inclus, puis **plat dès le 01/12**, un point par séance, volume 0.
-- [ ] Mois investi : le nouveau panier prend le relais le lendemain du signal, sans saut à la jointure.
-- [ ] Les points historiques déjà figés, le multiple et la pire baisse sont inchangés.
+- [x] Dès la publication, le panier en cours est celui du **nouveau** signal : panier d'octobre valorisé jusqu'au 30/11 inclus, puis **plat dès le 01/12**, un point par séance, volume 0.
+- [x] Mois investi : le nouveau panier prend le relais le lendemain du signal, sans saut à la jointure.
+- [x] Les points historiques déjà figés, le multiple et la pire baisse sont inchangés.
 
 ## Décisions
 - **La règle ne change pas** : jeu `c-duo-plaf5-p1-seance` et moteur intouchés. On aligne ce qui l'entoure.

@@ -35,7 +35,7 @@ plus-bas de séance du panier**, sur tout l'historique et sur les séances à ve
 5. **Régénérer** `duo-mom.json` (`npm run duo:export`), puis contrôle visuel en 1j, 1sem, 1mois et à la jointure historique ↔ mois en cours.
 
 ## Notes / risques
-- **Panier périmé** : tant que le retard d'un mois de `basketCourant` n'est pas corrigé (constat du 05/10, hors ticket), les mèches du mois qui suit un signal sont celles de l'ancien panier — comme le cours et le volume aujourd'hui.
+- **Panier périmé** : réglé par le #106 (01/12/2026). `basketCourant` est devenu `paniers`, une suite enchaînée par le frontend : les mèches se calculent dans `segmentPanier`.
 - **Titre sans barre un jour donné** : il est ignoré ce jour-là, comme pour la clôture ; plus-haut et plus-bas doivent porter sur les **mêmes titres** que la clôture, sinon la bougie devient incohérente.
 - **Jointure** : historique = base du labo, mois en cours = Yahoo. Écart de 1 à 5 % constaté sur le volume au #102 ; à regarder aussi sur les mèches.
 - **Automatisation** : ne dire « les mèches survivent au rapport mensuel » qu'après un run GitHub réel.
