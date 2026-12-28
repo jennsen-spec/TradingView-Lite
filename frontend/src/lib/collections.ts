@@ -1,5 +1,6 @@
 // Watchlist / Collections (#2) — modèle plat (sections + symboles ordonnés) + persistance localStorage.
 import { syncToCloud } from "./cloudPrefs";
+import { COLLECTION_DEFAUT } from "./fusion";
 
 export interface WLItem {
   id: string;
@@ -21,20 +22,7 @@ export const genWlId = () => `wl-${Date.now().toString(36)}-${(seq++).toString(3
 
 const KEY = "tvlike:collections";
 
-function seed(): Collection[] {
-  return [
-    {
-      id: genWlId(),
-      name: "Collection",
-      favorite: true,
-      items: [
-        { id: genWlId(), type: "section", name: "ETF" },
-        { id: genWlId(), type: "symbol", sym: "QQQ" },
-        { id: genWlId(), type: "symbol", sym: "SPY" },
-      ],
-    },
-  ];
-}
+const seed = (): Collection[] => [structuredClone(COLLECTION_DEFAUT)];
 
 export function loadCollections(): Collection[] {
   try {

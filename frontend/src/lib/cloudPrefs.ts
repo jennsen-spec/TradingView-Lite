@@ -10,6 +10,14 @@
 //      rechargement, ou par un onglet resté ouvert avec un état périmé.
 //   3. Les tableaux (collections, dessins) étaient remplacés en bloc → une entrée créée
 //      côté serveur disparaissait. On fusionne désormais par `id`.
+//
+// #107 — Un appareil en retard écrasait le cloud. Si la lecture du démarrage dépassait son
+// délai, l'app montait sur sa vieille copie et la renvoyait comme une nouveauté. Désormais :
+//   · tant que le cloud n'a pas été lu, rien ne part avant un geste de l'utilisateur ;
+//   · une écriture relit toujours le cloud et n'y porte que ce qui a changé ici (`fusion.ts`) ;
+//   · une lecture en erreur est une ERREUR, plus jamais « le cloud est vide ».
+
+import { fusionner, mergeById } from "./fusion";
 
 const PREFS_URL = "https://cucshrxmtwwizzzqthcj.supabase.co/functions/v1/tvlite-api/prefs";
 const PREFS_KEY = "sb_publishable_mbSe0WzTCQixT5Do_WILRg_U2F6DgTE"; // clé publishable (publique)
@@ -36,8 +44,17 @@ const readSeen = (): Record<string, string[]> => {
   try { const r = JSON.parse(localStorage.getItem(SEEN_KEY) || "{}"); return r && typeof r === "object" ? r : {}; } catch { return {}; }
 };
 
-// Valeur telle qu'on l'a reçue du cloud au démarrage → sert à ne PAS repousser un état inchangé.
-const hydrated: Record<string, string> = {};
+// Dernier état de l'app connu de la synchro, par clé → sert à ne PAS repousser un état
+// inchangé, et à savoir ce que l'app a réellement modifié.
+const base: Record<string, string> = {};
+// Dernière valeur écrite au cloud (peut contenir des entrées venues d'ailleurs).
+const envoye: Record<string, string> = {};
+// `id` connus au démarrage. Figé : ceux vus en cours de session passent par `base`.
+let vusAuDemarrage: Record<string, string[]> = {};
+
+let reconcilie = false; // le cloud a-t-il été lu en entier depuis l'ouverture ?
+let geste = false;      // l'utilisateur a-t-il touché à l'app ?
+for (const ev of ["pointerdown", "keydown"]) window.addEventListener(ev, () => { geste = true; }, { capture: true });
 
 const idsOf = (json: string): string[] => {
   try { const a = JSON.parse(json); return Array.isArray(a) ? a.map((e) => e?.id).filter((x): x is string => typeof x === "string") : []; } catch { return []; }
@@ -49,26 +66,10 @@ function stamp(key: string, value: string, iso: string) {
   if (isMergeable(key)) { const seen = readSeen(); seen[key] = idsOf(value); writeMap(SEEN_KEY, seen); }
 }
 
-// Fusion par `id`. `base` est prioritaire ; on n'ajoute de `extra` que les entrées
-// dont l'`id` n'a JAMAIS été vu localement — donc créées ailleurs, et non supprimées ici.
-// C'est ce qui permet à une suppression volontaire de tenir (sinon l'entrée ressusciterait).
-function mergeById(base: string, extra: string, seenIds: string[]): string {
-  try {
-    const b = JSON.parse(base), e = JSON.parse(extra);
-    if (!Array.isArray(b) || !Array.isArray(e)) return base;
-    const known = new Set(b.map((x) => x?.id));
-    const seen = new Set(seenIds);
-    const added = e.filter((x) => x && typeof x.id === "string" && !known.has(x.id) && !seen.has(x.id));
-    return added.length ? JSON.stringify([...b, ...added]) : base;
-  } catch {
-    return base;
-  }
-}
-
 async function fetchPrefs(signal?: AbortSignal, id?: string): Promise<Remote[]> {
   const url = `${PREFS_URL}?meta=1${id ? `&id=${encodeURIComponent(id)}` : ""}`;
   const res = await fetch(url, { headers, signal });
-  if (!res.ok) return [];
+  if (!res.ok) throw new Error(`prefs GET : ${res.status}`);
   const body = await res.json();
   if (Array.isArray(body)) return body as Remote[];
   // Repli : ancienne forme {id: value} (fonction pas encore déployée) → pas d'horodatage.
@@ -77,6 +78,12 @@ async function fetchPrefs(signal?: AbortSignal, id?: string): Promise<Remote[]> 
 
 // Démarrage : réconcilie cloud ↔ local. Échec/hors-ligne = on garde le local.
 export async function hydrateFromCloud(timeoutMs = 2500): Promise<void> {
+  vusAuDemarrage = readSeen();
+  // Point de départ si le cloud ne répond pas : ce que l'appareil avait déjà.
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && isSynced(k)) base[k] = localStorage.getItem(k) ?? "";
+  }
   try {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -84,7 +91,7 @@ export async function hydrateFromCloud(timeoutMs = 2500): Promise<void> {
     clearTimeout(t);
 
     const ts = readMap(TS_KEY);
-    const seen = readSeen();
+    const seen = vusAuDemarrage;
 
     for (const row of rows) {
       if (!isSynced(row.id) || typeof row.value !== "string") continue;
@@ -94,7 +101,7 @@ export async function hydrateFromCloud(timeoutMs = 2500): Promise<void> {
       if (local == null) {
         localStorage.setItem(row.id, row.value);
         stamp(row.id, row.value, row.updated_at ?? new Date().toISOString());
-        hydrated[row.id] = row.value;
+        base[row.id] = row.value;
         continue;
       }
 
@@ -120,42 +127,65 @@ export async function hydrateFromCloud(timeoutMs = 2500): Promise<void> {
 
       if (next !== local) localStorage.setItem(row.id, next);
       stamp(row.id, next, localIsNewer ? (localTs as string) : (row.updated_at ?? new Date().toISOString()));
-      hydrated[row.id] = next;
+      base[row.id] = next;
     }
+    // Clés que le cloud ne connaît pas : à envoyer dès la première sauvegarde.
+    const connues = new Set<string>(rows.map((r) => r.id));
+    for (const k of Object.keys(base)) if (!connues.has(k)) delete base[k];
+    reconcilie = true;
   } catch {
-    /* timeout / hors-ligne → on garde le localStorage local */
+    /* timeout / hors-ligne → on garde le localStorage local, `reconcilie` reste faux */
   }
 }
 
-// Miroir d'une clé vers le cloud (débounce 800 ms par clé).
+// Miroir d'une clé vers le cloud (débounce 800 ms par clé, un seul envoi à la fois).
 const timers: Record<string, ReturnType<typeof setTimeout>> = {};
+const files: Record<string, Promise<void>> = {};
 export function syncToCloud(key: string): void {
   if (!isSynced(key)) return;
+  // Cloud pas lu et personne n'a touché à l'app : c'est un effet de montage, qui ne porte
+  // qu'une vieille copie ou des valeurs par défaut. Point de départ, pas modification.
+  if (!reconcilie && !geste) {
+    const v = localStorage.getItem(key);
+    if (v != null) base[key] = v;
+    return;
+  }
   clearTimeout(timers[key]);
-  timers[key] = setTimeout(async () => {
-    const value = localStorage.getItem(key);
-    if (value == null) return;
-
-    // Rien n'a changé depuis l'hydratation → ne pas repousser (c'est l'effet de montage
-    // qui écrasait les écritures serveur). Voir fuite n°2 en tête de fichier.
-    if (hydrated[key] === value) return;
-
-    let out = value;
-    try {
-      // Fusionnable : on relit la version distante juste avant d'écrire, pour ne pas
-      // effacer ce qu'un autre onglet — ou le pipeline — vient d'y créer.
-      if (isMergeable(key)) {
-        const [remote] = await fetchPrefs(undefined, key);
-        if (remote?.value) {
-          const merged = mergeById(out, remote.value, readSeen()[key] ?? []);
-          if (merged !== out) { out = merged; localStorage.setItem(key, out); }
-        }
-      }
-      await fetch(PREFS_URL, { method: "POST", headers, body: JSON.stringify({ id: key, value: out }) });
-      hydrated[key] = out;
-      stamp(key, out, new Date().toISOString());
-    } catch {
-      /* hors-ligne : le local fait foi, on repoussera à la prochaine écriture */
-    }
+  timers[key] = setTimeout(() => {
+    files[key] = (files[key] ?? Promise.resolve()).then(() => envoyer(key));
   }, 800);
+}
+
+async function envoyer(key: string): Promise<void> {
+  const value = localStorage.getItem(key);
+  if (value == null) return;
+
+  // Rien n'a changé → ne pas repousser (fuite n°2 en tête de fichier).
+  if (base[key] === value) return;
+
+  try {
+    let out = value;
+    let distant: string | undefined;
+    if (isMergeable(key)) {
+      const [remote] = await fetchPrefs(undefined, key);
+      distant = remote?.value;
+      if (distant) out = fusionner(value, base[key], envoye[key], distant, vusAuDemarrage[key] ?? []);
+    }
+    if (out !== distant) {
+      const res = await fetch(PREFS_URL, { method: "POST", headers, body: JSON.stringify({ id: key, value: out }) });
+      if (!res.ok) throw new Error(`prefs POST : ${res.status}`);
+    }
+    base[key] = value;
+    envoye[key] = out;
+    // L'app a pu réécrire la clé pendant l'aller-retour : ne pas effacer sa saisie. Un autre
+    // envoi est alors déjà programmé, c'est lui qui conclura.
+    if (localStorage.getItem(key) === value) {
+      if (out !== value) localStorage.setItem(key, out);
+      // `value`, pas `out` : une entrée venue d'ailleurs que l'app n'affiche pas encore ne doit
+      // pas passer pour « déjà vue », sinon son absence serait lue comme une suppression.
+      stamp(key, value, new Date().toISOString());
+    }
+  } catch {
+    /* hors-ligne : le local fait foi, on repoussera à la prochaine écriture */
+  }
 }
