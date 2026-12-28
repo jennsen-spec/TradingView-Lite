@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:synchro": "node --disable-warning=ExperimentalWarning tests/synchro.test.ts"
   },
   "dependencies": {
     "lightweight-charts": "^5.0.5",
