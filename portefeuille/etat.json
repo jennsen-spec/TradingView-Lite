@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "maj": "2026-12-01",
+  "maj": "2027-01-01",
   "repartition_apports": {
     "commentaire": "Découpe de CHAQUE APPORT de Jean — jamais des avoirs détenus. Aucun rééquilibrage : les poches dérivent librement ensuite. Modifiable (100 % duo un jour).",
     "duo": 0.3,
@@ -639,6 +639,18 @@
           "pctGain": 0.1495344276756132
         }
       ],
+      "prescrit": [],
+      "execute": null
+    },
+    {
+      "signal": "2026-12-31",
+      "execution": null,
+      "publie": "2027-01-01",
+      "investi": false,
+      "poche": 5000,
+      "ligne": 0,
+      "detenus": [],
+      "sortants": [],
       "prescrit": [],
       "execute": null
     }

@@ -7,6 +7,12 @@
   "paniers": [
     {
       "debut": "2026-11-30",
+      "fin": "2026-12-31",
+      "investi": false,
+      "tickers": []
+    },
+    {
+      "debut": "2026-12-31",
       "fin": null,
       "investi": false,
       "tickers": []
